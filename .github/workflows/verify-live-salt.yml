@@ -1,0 +1,22 @@
+name: Verify live salt course
+on:
+  push:
+    branches: [review/salt-analysis-2027]
+    paths: ['.github/workflows/verify-live-salt.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare public Pages response to the reviewed version
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error --location --max-time 15 "https://ritamsaha001.github.io/wbchse-english/jee-salt-analysis/?release=edfd979&check=$attempt" -o /tmp/live-salt.html && cmp -s jee-salt-analysis/index.html /tmp/live-salt.html; then
+              sha256sum jee-salt-analysis/index.html /tmp/live-salt.html
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
