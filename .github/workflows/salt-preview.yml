@@ -41,13 +41,27 @@ jobs:
                 }
                 if(id==='deck'){await p.click('#flip');await p.click('[data-rate="0"]')}
                 if(id==='lab'){await p.click('#newunknown');await p.click('#reveal');await p.locator('#guess').selectOption({index:1});await p.click('#checkguess')}
-                if(id==='principles'){await p.locator('#ph').fill('8');await p.locator('#ag').fill('-6')}
+                if(id==='principles'){await p.locator('#ph').press('End');await p.locator('#ag').press('Home')}
               }
               assert.deepEqual(errors,[]);await p.close();
             }
             await b.close();
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
+      - name: Prepare visual review
+        if: always()
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import base64, io
+          for path in Path('screenshots').glob('*.png'):
+              im = Image.open(path).convert('RGB')
+              im.thumbnail((680,600))
+              out = io.BytesIO()
+              im.save(out,'WEBP',quality=75)
+              print('VIEW_' + path.stem + '=' + base64.b64encode(out.getvalue()).decode())
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
