@@ -26,19 +26,28 @@ jobs:
               await p.goto('http://localhost:8100/jee-salt-analysis/');
               await p.locator('.cover').waitFor();
               await p.screenshot({path:'screenshots/'+name+'.png'});
+              await p.fill('#search','barium');assert.match(await p.locator('#main').innerText(),/Barium/i);
+              await p.fill('#search','zzzzzz');assert.match(await p.locator('#main').innerText(),/No matches/);
+              await p.fill('#search','');
+              await p.click('#theme');await p.click('#theme');
+              await p.click('#practice');await p.locator('[data-answer]').first().click();await p.click('#nextq');
               const routes=await p.locator('#jump option').evaluateAll(a=>a.map(x=>x.value));
               for(const id of routes){
                 await p.selectOption('#jump',id);
                 assert.ok(await p.locator('#main').innerText());
                 assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow '+id);
                 if(id.startsWith('i')&&/^i\d+$/.test(id)){
-                  await p.locator('.playbtn').first().click();
+                  for(const btn of await p.locator('.playbtn').all()) await btn.click();
+                  assert.ok(await p.locator('details').count() >= 3);
+                  for(const item of await p.locator('details').all()) await item.evaluate(el=>el.open=true);
+                  if(id==='i2') await p.screenshot({path:'screenshots/lesson-'+name+'.png'});
                   await p.click('#mark');
                   await p.click('#lessonquiz');
                   await p.locator('[data-answer]').first().click();
                   assert.ok(await p.locator('#feedback').innerText());
                   await p.click('#nextq');
                 }
+                if(id==='dry'){for(const btn of await p.locator('.flamebtn').all())await btn.click()}
                 if(id==='deck'){await p.click('#flip');await p.click('[data-rate="0"]')}
                 if(id==='lab'){await p.click('#newunknown');await p.click('#reveal');await p.locator('#guess').selectOption({index:1});await p.click('#checkguess')}
                 if(id==='principles'){await p.locator('#ph').press('End');await p.locator('#ag').press('Home')}
