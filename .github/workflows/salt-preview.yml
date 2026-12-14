@@ -1,0 +1,55 @@
+name: Salt analysis preview checks
+on:
+  push:
+    branches: [review/salt-analysis-2027]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --prefix "$RUNNER_TEMP/salt-qa" playwright && "$RUNNER_TEMP/salt-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check lessons and capture viewports
+        run: |
+          python3 -m http.server 8100 >/tmp/salt-http.log 2>&1 &
+          export NODE_PATH="$RUNNER_TEMP/salt-qa/node_modules"
+          mkdir -p screenshots
+          node <<'JS'
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const b = await chromium.launch();
+            for (const [name,w,h] of [['desktop',1440,960],['tablet',820,1180],['mobile',390,844]]) {
+              const p = await b.newPage({viewport:{width:w,height:h}});
+              const errors=[];p.on('pageerror',e=>errors.push(e.message));
+              await p.goto('http://localhost:8100/jee-salt-analysis/');
+              await p.locator('.cover').waitFor();
+              await p.screenshot({path:'screenshots/'+name+'.png'});
+              const routes=await p.locator('#jump option').evaluateAll(a=>a.map(x=>x.value));
+              for(const id of routes){
+                await p.selectOption('#jump',id);
+                assert.ok(await p.locator('#main').innerText());
+                assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow '+id);
+                if(id.startsWith('i')&&/^i\d+$/.test(id)){
+                  await p.locator('.playbtn').first().click();
+                  await p.click('#mark');
+                  await p.click('#lessonquiz');
+                  await p.locator('[data-answer]').first().click();
+                  assert.ok(await p.locator('#feedback').innerText());
+                  await p.click('#nextq');
+                }
+                if(id==='deck'){await p.click('#flip');await p.click('[data-rate="0"]')}
+                if(id==='lab'){await p.click('#newunknown');await p.click('#reveal');await p.locator('#guess').selectOption({index:1});await p.click('#checkguess')}
+                if(id==='principles'){await p.locator('#ph').fill('8');await p.locator('#ag').fill('-6')}
+              }
+              assert.deepEqual(errors,[]);await p.close();
+            }
+            await b.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: salt-analysis-screenshots
+          path: screenshots/
